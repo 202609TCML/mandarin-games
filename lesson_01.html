@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lesson 01 您好 - 正體中文筆順闖關挑戰</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Hanzi Writer 筆順引擎 -->
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+    <style>
+        /* 使用系統內建高質感正體中文無襯線與楷體/明體，避免依賴外部字體連結 */
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f3f6f4;
+            touch-action: manipulation;
+        }
+        .serif-font {
+            font-family: "BiauKai", "DFKai-SB", "PMingLiU", "Noto Serif TC", Georgia, serif;
+        }
+        /* 田字格與米字格複合背景樣式 */
+        .tian-zi-ge {
+            background-color: #ffffff;
+            background-image: 
+                linear-gradient(to right, transparent 49.5%, #e5e7eb 49.5%, #e5e7eb 50.5%, transparent 50.5%),
+                linear-gradient(to bottom, transparent 49.5%, #e5e7eb 49.5%, #e5e7eb 50.5%, transparent 50.5%),
+                linear-gradient(45deg, transparent 49.7%, #f3f4f6 49.7%, #f3f4f6 50.3%, transparent 50.3%),
+                linear-gradient(-45deg, transparent 49.7%, #f3f4f6 49.7%, #f3f4f6 50.3%, transparent 50.3%);
+            border: 3px solid #059669;
+            box-shadow: inset 0 0 10px rgba(5, 150, 105, 0.05);
+        }
+        /* 注音直式排版 */
+        .zhuyin-box {
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+            letter-spacing: 0.1em;
+        }
+        /* 震動動畫（錯誤提示） */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+        /* 隱藏捲軸但保留功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-gray-800 select-none">
+
+    <!-- 頂部導覽列與計分板 -->
+    <header class="bg-emerald-700 text-white shadow-md sticky top-0 z-20">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-2">
+                <span class="bg-white text-emerald-800 font-bold px-2.5 py-0.5 rounded-full text-sm">Lesson 01</span>
+                <h1 class="text-lg sm:text-xl font-bold tracking-wide">您好 · 筆順大闖關</h1>
+            </div>
+            
+            <div class="flex items-center space-x-4 text-sm sm:text-base">
+                <div class="bg-emerald-800/80 px-3 py-1 rounded-lg flex items-center space-x-1.5 border border-emerald-500/30">
+                    <span>關卡進度：</span>
+                    <span id="progress-text" class="font-bold text-amber-300">1 / 17</span>
+                </div>
+                <div class="bg-emerald-800/80 px-3 py-1 rounded-lg flex items-center space-x-1.5 border border-emerald-500/30">
+                    <span>總分：</span>
+                    <span id="total-score" class="font-bold text-amber-300 text-lg">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 關卡快速選擇列 -->
+    <div class="bg-white border-b border-gray-200 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 py-2 flex items-center space-x-2 overflow-x-auto no-scrollbar" id="level-pills">
+            <!-- 由 JS 動態生成 17 個字的按鈕 -->
+        </div>
+    </div>
+
+    <!-- 主遊戲區塊 -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 py-6 flex flex-col items-center justify-center">
+        
+        <!-- 關卡卡片 -->
+        <div id="game-card" class="bg-white rounded-2xl shadow-lg border border-gray-100 w-full max-w-2xl p-5 sm:p-8 transition-all">
+            
+            <!-- 頂部資訊：拼音、注音、本關可得最高分 -->
+            <div class="flex flex-wrap items-center justify-between border-b border-gray-100 pb-4 mb-5 gap-4">
+                <!-- 字卡資訊 -->
+                <div class="flex items-center space-x-4">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2 flex items-center space-x-3">
+                        <span id="target-char-display" class="text-4xl sm:text-5xl font-bold serif-font text-emerald-900">您</span>
+                        <div class="h-10 w-[1px] bg-emerald-200"></div>
+                        <div class="flex flex-col items-center justify-center">
+                            <span id="target-pinyin" class="text-base sm:text-lg font-bold text-emerald-700">nín</span>
+                            <span id="target-zhuyin" class="text-xs sm:text-sm font-medium text-gray-600 tracking-widest">ㄋㄧㄣˊ</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-gray-400 uppercase tracking-wider font-semibold">筆畫數</div>
+                        <div class="text-lg font-bold text-gray-700"><span id="stroke-count">--</span> 畫</div>
+                    </div>
+                </div>
+
+                <!-- 本題計分狀態 -->
+                <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2 text-right ml-auto sm:ml-0">
+                    <div class="text-xs text-amber-700 font-semibold">本關目前可得最高分</div>
+                    <div class="flex items-baseline justify-end space-x-1">
+                        <span id="current-potential-score" class="text-2xl sm:text-3xl font-extrabold text-amber-600">100</span>
+                        <span class="text-xs text-amber-700 font-medium">分</span>
+                    </div>
+                    <div id="mistake-badge" class="text-xs text-rose-600 font-medium hidden">
+                        已失誤 <span id="mistake-count">0</span> 次 (每次扣 15 分)
+                    </div>
+                </div>
+            </div>
+
+            <!-- 狀態提示橫幅 -->
+            <div id="status-banner" class="mb-5 px-4 py-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-sm sm:text-base font-medium flex items-center justify-between transition-colors">
+                <div class="flex items-center space-x-2">
+                    <span id="status-icon" class="text-xl">✍️</span>
+                    <span id="status-message">請依照正確筆順，在下方格子中寫出「您」字！</span>
+                </div>
+            </div>
+
+            <!-- 互動書寫畫布區 -->
+            <div class="flex flex-col items-center justify-center my-2">
+                <div id="canvas-wrapper" class="relative rounded-2xl overflow-hidden tian-zi-ge shadow-md">
+                    <!-- HanziWriter 目標容器 -->
+                    <div id="character-target-div" class="cursor-crosshair"></div>
+                    
+                    <!-- 示範筆順時的遮罩提示標籤 -->
+                    <div id="demo-overlay-tag" class="hidden absolute top-2 left-2 bg-rose-600/90 text-white text-xs font-bold px-3 py-1 rounded-full shadow pointer-events-none flex items-center space-x-1">
+                        <span class="animate-ping inline-flex h-2 w-2 rounded-full bg-white opacity-75"></span>
+                        <span>正在示範正確筆順...</span>
+                    </div>
+                </div>
+                <p class="text-xs text-gray-400 mt-3 text-center">提示：請使用滑鼠或手指直接在格子內一筆一畫書寫</p>
+            </div>
+
+            <!-- 底部控制按鈕區 -->
+            <div class="mt-6 pt-4 border-t border-gray-100 flex flex-wrap items-center justify-center gap-3">
+                <button id="btn-show-stroke" onclick="triggerManualHint()" class="px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold text-sm transition flex items-center space-x-1.5 shadow-sm active:scale-95">
+                    <span>👁️ 看一次正確筆順 (-15分)</span>
+                </button>
+                <button id="btn-reset-char" onclick="resetCurrentChar()" class="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-sm transition flex items-center space-x-1.5 active:scale-95">
+                    <span>🔄 重新書寫本字</span>
+                </button>
+                <button id="btn-next-level" onclick="nextLevel()" class="hidden px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base transition flex items-center space-x-2 shadow-md animate-bounce active:scale-95">
+                    <span>下一關</span>
+                    <span>➡️</span>
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 破關總結 Modal -->
+    <div id="victory-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl text-center transform transition-all">
+            <div class="w-20 h-20 bg-amber-100 text-amber-500 rounded-full flex items-center justify-center text-4xl mx-auto mb-4 shadow-inner">
+                🏆
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-800 mb-2">恭喜完成全部 17 個生字！</h2>
+            <p class="text-gray-600 mb-6">您已經完成 Lesson 01《您好》所有的正體字筆順練習。</p>
+            
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 mb-6">
+                <div class="text-sm text-emerald-700 font-semibold mb-1">最終總得分</div>
+                <div class="text-4xl font-black text-emerald-700"><span id="final-score">0</span> <span class="text-lg font-normal">/ 1700 分</span></div>
+                <div id="final-rank" class="mt-2 inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white">
+                    筆順大師
+                </div>
+            </div>
+
+            <!-- 各字成績一覽 -->
+            <div class="max-h-48 overflow-y-auto border border-gray-100 rounded-xl p-3 mb-6 bg-gray-50 text-left">
+                <div class="text-xs font-bold text-gray-500 mb-2 px-1">各關卡得分紀錄：</div>
+                <div id="score-breakdown" class="grid grid-cols-3 sm:grid-cols-4 gap-2 text-sm">
+                    <!-- 動態生成 -->
+                </div>
+            </div>
+
+            <button onclick="restartAll()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-lg shadow-lg transition active:scale-95">
+                🔄 重新挑戰全部關卡
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 課本圖片中的所有 17 個正體中文生字資料庫
+        const CHARACTERS_DATA = [
+            { char: '您', pinyin: 'nín', zhuyin: 'ㄋㄧㄣˊ' },
+            { char: '好', pinyin: 'hǎo', zhuyin: 'ㄏㄠˇ' },
+            { char: '我', pinyin: 'wǒ', zhuyin: 'ㄨㄛˇ' },
+            { char: '姓', pinyin: 'xìng', zhuyin: 'ㄒㄧㄥˋ' },
+            { char: '叫', pinyin: 'jiào', zhuyin: 'ㄐㄧㄠˋ' },
+            { char: '什', pinyin: 'shén', zhuyin: 'ㄕㄣˊ' },
+            { char: '麼', pinyin: 'me', zhuyin: '˙ㄇㄜ' },
+            { char: '名', pinyin: 'míng', zhuyin: 'ㄇㄧㄥˊ' },
+            { char: '字', pinyin: 'zì', zhuyin: 'ㄗˋ' },
+            { char: '是', pinyin: 'shì', zhuyin: 'ㄕˋ' },
+            { char: '人', pinyin: 'rén', zhuyin: 'ㄖㄣˊ' },
+            { char: '請', pinyin: 'qǐng', zhuyin: 'ㄑㄧㄥˇ' },
+            { char: '問', pinyin: 'wèn', zhuyin: 'ㄨㄣˋ' },
+            { char: '貴', pinyin: 'guì', zhuyin: 'ㄍㄨㄟˋ' },
+            { char: '呢', pinyin: 'ne', zhuyin: '˙ㄋㄜ' },
+            { char: '哪', pinyin: 'nǎ', zhuyin: 'ㄋㄚˇ' },
+            { char: '國', pinyin: 'guó', zhuyin: 'ㄍㄨㄛˊ' }
+        ];
+
+        // 計分規則設定
+        const MAX_SCORE_PER_CHAR = 100; // 第一次就完成可得最高分
+        const PENALTY_PER_MISTAKE = 15; // 每次錯誤扣分
+        const MIN_SCORE_PER_CHAR = 10;  // 最低保底分數（只要堅持完成至少有10分）
+
+        // 遊戲狀態變數
+        let currentIndex = 0;
+        let writer = null;
+        let currentMistakes = 0;
+        let isAnimatingDemo = false;
+        let isLevelCompleted = false;
+        let levelScores = new Array(CHARACTERS_DATA.length).fill(null); // 紀錄每關獲得的分數
+
+        // 計算畫布響應式尺寸
+        function getCanvasSize() {
+            const width = window.innerWidth;
+            if (width < 400) return 260;
+            if (width < 640) return 300;
+            return 340;
+        }
+
+        // 初始化頁面
+        window.onload = function() {
+            renderLevelPills();
+            loadLevel(0);
+        };
+
+        // 監聽視窗縮放，動態調整畫布
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                if (!isLevelCompleted) {
+                    loadLevel(currentIndex, true);
+                }
+            }, 250);
+        });
+
+        // 渲染頂部關卡選擇膠囊
+        function renderLevelPills() {
+            const container = document.getElementById('level-pills');
+            container.innerHTML = '';
+            CHARACTERS_DATA.forEach((item, idx) => {
+                const btn = document.createElement('button');
+                const isCurrent = idx === currentIndex;
+                const score = levelScores[idx];
+                const isDone = score !== null;
+
+                let baseClass = "flex-shrink-0 px-3 py-1.5 rounded-lg text-sm font-bold transition flex items-center space-x-1 border ";
+                if (isCurrent) {
+                    baseClass += "bg-emerald-600 text-white border-emerald-700 shadow-sm scale-105";
+                } else if (isDone) {
+                    baseClass += "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100";
+                } else {
+                    baseClass += "bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100";
+                }
+
+                btn.className = baseClass;
+                btn.onclick = () => loadLevel(idx);
+                btn.innerHTML = `
+                    <span>${idx + 1}.${item.char}</span>
+                    ${isDone ? `<span class="text-xs text-amber-600">★${score}</span>` : ''}
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        // 計算本關目前可得最高分
+        function calculatePotentialScore(mistakes) {
+            const raw = MAX_SCORE_PER_CHAR - (mistakes * PENALTY_PER_MISTAKE);
+            return Math.max(MIN_SCORE_PER_CHAR, raw);
+        }
+
+        // 更新計分與狀態 UI
+        function updateScoreUI() {
+            const potential = calculatePotentialScore(currentMistakes);
+            document.getElementById('current-potential-score').innerText = potential;
+            
+            const mistakeBadge = document.getElementById('mistake-badge');
+            if (currentMistakes > 0) {
+                mistakeBadge.classList.remove('hidden');
+                document.getElementById('mistake-count').innerText = currentMistakes;
+            } else {
+                mistakeBadge.classList.add('hidden');
+            }
+
+            // 更新總分
+            const total = levelScores.reduce((acc, val) => acc + (val || 0), 0);
+            document.getElementById('total-score').innerText = total;
+            document.getElementById('progress-text').innerText = `${currentIndex + 1} / ${CHARACTERS_DATA.length}`;
+        }
+
+        // 設定狀態提示橫幅
+        function setStatusBanner(type, icon, message) {
+            const banner = document.getElementById('status-banner');
+            const iconEl = document.getElementById('status-icon');
+            const msgEl = document.getElementById('status-message');
+
+            banner.className = "mb-5 px-4 py-3 rounded-xl border text-sm sm:text-base font-medium flex items-center justify-between transition-colors ";
+            
+            if (type === 'info') {
+                banner.className += "bg-blue-50 border-blue-200 text-blue-800";
+            } else if (type === 'error') {
+                banner.className += "bg-rose-50 border-rose-300 text-rose-800 animate-shake";
+            } else if (type === 'demo') {
+                banner.className += "bg-amber-50 border-amber-300 text-amber-900";
+            } else if (type === 'success') {
+                banner.className += "bg-emerald-50 border-emerald-300 text-emerald-900";
+            }
+
+            iconEl.innerText = icon;
+            msgEl.innerText = message;
+        }
+
+        // 載入指定關卡
+        function loadLevel(index, keepMistakes = false) {
+            currentIndex = index;
+            if (!keepMistakes) {
+                currentMistakes = 0;
+            }
+            isAnimatingDemo = false;
+            isLevelCompleted = false;
+
+            const data = CHARACTERS_DATA[currentIndex];
+            document.getElementById('target-char-display').innerText = data.char;
+            document.getElementById('target-pinyin').innerText = data.pinyin;
+            document.getElementById('target-zhuyin').innerText = data.zhuyin;
+            document.getElementById('stroke-count').innerText = '...';
+            document.getElementById('demo-overlay-tag').classList.add('hidden');
+            document.getElementById('btn-next-level').classList.add('hidden');
+            document.getElementById('btn-show-stroke').disabled = false;
+
+            updateScoreUI();
+            renderLevelPills();
+
+            setStatusBanner('info', '✍️', `請依照正確筆順，在格子中寫出「${data.char}」字！`);
+
+            // 清空舊的畫布並建立新的 HanziWriter 實例
+            const targetDiv = document.getElementById('character-target-div');
+            targetDiv.innerHTML = '';
+            const size = getCanvasSize();
+
+            writer = HanziWriter.create('character-target-div', data.char, {
+                width: size,
+                height: size,
+                padding: 15,
+                showOutline: true,          // 顯示淡色底字輪廓方便對齊書寫
+                outlineColor: '#d1fae5',    // 淡綠色輪廓（呼應課本描紅風格）
+                strokeColor: '#065f46',     // 正確筆畫顏色（深綠色）
+                highlightColor: '#e11d48',  // 提示與示範筆順顏色（醒目紅色）
+                drawingColor: '#111827',    // 使用者書寫軌跡顏色
+                drawingWidth: 16,           // 筆觸粗細
+                showCharacter: false,       // 初始不直接顯示黑字，讓使用者自己寫
+                leniency: 1.2,              // 適中的容錯度，兼顧手感與筆順準確性
+                strokeAnimationSpeed: 1.2,  // 示範筆順速度
+                delayBetweenStrokes: 250,   // 筆畫間隔時間
+                onLoadCharDataSuccess: function(charData) {
+                    document.getElementById('stroke-count').innerText = charData.strokes.length;
+                },
+                onLoadCharDataError: function() {
+                    setStatusBanner('error', '⚠️', '字庫載入失敗，請檢查網路連線後重新整理頁面。');
+                }
+            });
+
+            startQuizMode();
+        }
+
+        // 啟動測驗模式
+        function startQuizMode() {
+            if (!writer || isLevelCompleted) return;
+            
+            writer.quiz({
+                showHintAfterMisses: false, // 關閉內建單筆提示，改由自訂「完整正確筆順示範」並扣分
+                highlightOnComplete: true,
+                onMistake: function(strokeData) {
+                    if (isAnimatingDemo || isLevelCompleted) return;
+                    handleMistakeAndShowDemo(strokeData);
+                },
+                onComplete: function(summaryData) {
+                    handleLevelComplete();
+                }
+            });
+        }
+
+        // 處理錯誤：扣分 + 播放正確筆順動畫 + 允許重新嘗試
+        function handleMistakeAndShowDemo(strokeData) {
+            isAnimatingDemo = true;
+            currentMistakes++;
+            updateScoreUI();
+
+            const data = CHARACTERS_DATA[currentIndex];
+            const nextScore = calculatePotentialScore(currentMistakes);
+
+            setStatusBanner(
+                'error', 
+                '❌', 
+                `第 ${strokeData.strokeNum + 1} 畫筆順或方向錯誤！請觀看正確筆順示範（目前可得 ${nextScore} 分）`
+            );
+
+            // 暫停測驗並顯示示範標籤
+            writer.cancelQuiz();
+            document.getElementById('demo-overlay-tag').classList.remove('hidden');
+            document.getElementById('btn-show-stroke').disabled = true;
+
+            // 播放完整正確筆順動畫讓學習者看清楚
+            writer.animateCharacter({
+                onComplete: function() {
+                    // 動畫結束後稍微停頓 0.65 秒，讓使用者看清楚完整字形，再清空讓使用者重新嘗試
+                    setTimeout(() => {
+                        if (isLevelCompleted) return;
+                        document.getElementById('demo-overlay-tag').classList.add('hidden');
+                        document.getElementById('btn-show-stroke').disabled = false;
+                        isAnimatingDemo = false;
+
+                        // 隱藏示範字跡，重新進入測驗模式讓使用者從頭寫一次
+                        writer.hideCharacter();
+                        setStatusBanner(
+                            'demo', 
+                            '🔄', 
+                            `看完示範了！請重新嘗試寫出「${data.char}」字（本次完成可得 ${nextScore} 分）`
+                        );
+                        startQuizMode();
+                    }, 650);
+                }
+            });
+        }
+
+        // 主動點擊「看一次正確筆順」按鈕（同樣視為一次提示扣分並播放動畫）
+        function triggerManualHint() {
+            if (isAnimatingDemo || isLevelCompleted) return;
+            handleMistakeAndShowDemo({ strokeNum: 0 });
+            const data = CHARACTERS_DATA[currentIndex];
+            const nextScore = calculatePotentialScore(currentMistakes);
+            setStatusBanner(
+                'demo', 
+                '👁️', 
+                `正在為您示範「${data.char}」的正確筆順（扣除 15 分，目前可得 ${nextScore} 分）`
+            );
+        }
+
+        // 重新書寫本字（不重置已發生的失誤扣分，僅清空當前畫布重寫）
+        function resetCurrentChar() {
+            if (isAnimatingDemo) return;
+            isLevelCompleted = false;
+            document.getElementById('btn-next-level').classList.add('hidden');
+            document.getElementById('btn-show-stroke').disabled = false;
+            writer.hideCharacter();
+            const data = CHARACTERS_DATA[currentIndex];
+            const potential = calculatePotentialScore(currentMistakes);
+            setStatusBanner('info', '✍️', `已清空畫布，請繼續挑戰「${data.char}」字（目前可得 ${potential} 分）`);
+            startQuizMode();
+        }
+
+        // 完成單字闖關
+        function handleLevelComplete() {
+            isLevelCompleted = true;
+            document.getElementById('btn-show-stroke').disabled = true;
+
+            const earnedScore = calculatePotentialScore(currentMistakes);
+            const data = CHARACTERS_DATA[currentIndex];
+
+            // 紀錄分數
+            levelScores[currentIndex] = earnedScore;
+            updateScoreUI();
+            renderLevelPills();
+
+            let praiseText = '';
+            if (currentMistakes === 0) {
+                praiseText = `太厲害了！一次就完美寫出「${data.char}」，獲得滿分 ${earnedScore} 分！`;
+            } else {
+                praiseText = `挑戰成功！雖然嘗試了 ${currentMistakes + 1} 次，但你成功掌握了「${data.char}」的筆順，獲得 ${earnedScore} 分！`;
+            }
+
+            setStatusBanner('success', '🎉', praiseText);
+
+            // 顯示下一關按鈕或結算畫面
+            const nextBtn = document.getElementById('btn-next-level');
+            if (currentIndex < CHARACTERS_DATA.length - 1) {
+                nextBtn.innerHTML = `<span>下一關 (${CHARACTERS_DATA[currentIndex + 1].char})</span><span>➡️</span>`;
+                nextBtn.classList.remove('hidden');
+            } else {
+                nextBtn.innerHTML = `<span>查看總成績單</span><span>🏆</span>`;
+                nextBtn.classList.remove('hidden');
+            }
+        }
+
+        // 前往下一關或開啟總結算
+        function nextLevel() {
+            if (currentIndex < CHARACTERS_DATA.length - 1) {
+                loadLevel(currentIndex + 1);
+            } else {
+                showVictoryModal();
+            }
+        }
+
+        // 顯示全部破關總結 Modal
+        function showVictoryModal() {
+            const total = levelScores.reduce((acc, val) => acc + (val || 0), 0);
+            document.getElementById('final-score').innerText = total;
+
+            // 評定等級
+            const rankEl = document.getElementById('final-rank');
+            if (total >= 1600) {
+                rankEl.innerText = '👑 傳奇書法大師';
+                rankEl.className = 'mt-2 inline-block px-4 py-1 rounded-full text-sm font-bold bg-amber-500 text-white';
+            } else if (total >= 1300) {
+                rankEl.innerText = '🌟 筆順小達人';
+                rankEl.className = 'mt-2 inline-block px-4 py-1 rounded-full text-sm font-bold bg-emerald-600 text-white';
+            } else {
+                rankEl.innerText = '💪 勤奮學習者';
+                rankEl.className = 'mt-2 inline-block px-4 py-1 rounded-full text-sm font-bold bg-blue-600 text-white';
+            }
+
+            // 渲染各字明細
+            const breakdown = document.getElementById('score-breakdown');
+            breakdown.innerHTML = '';
+            CHARACTERS_DATA.forEach((item, idx) => {
+                const s = levelScores[idx] !== null ? levelScores[idx] : 0;
+                const div = document.createElement('div');
+                div.className = 'bg-white px-2.5 py-1.5 rounded-lg border border-gray-200 flex items-center justify-between';
+                div.innerHTML = `
+                    <span class="font-bold serif-font text-gray-800">${item.char}</span>
+                    <span class="font-bold ${s === 100 ? 'text-emerald-600' : 'text-amber-600'}">${s}分</span>
+                `;
+                breakdown.appendChild(div);
+            });
+
+            document.getElementById('victory-modal').classList.remove('hidden');
+        }
+
+        // 全部重新開始
+        function restartAll() {
+            levelScores = new Array(CHARACTERS_DATA.length).fill(null);
+            document.getElementById('victory-modal').classList.add('hidden');
+            loadLevel(0);
+        }
+    </script>
+</body>
+</html>
